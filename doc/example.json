@@ -1,0 +1,29 @@
+{
+  "isFull": false,
+  "list": [
+    {
+      "title": "JSX 实时编译与源码定位",
+      "description": "基于 @swc/wasm-web（target es2022）实时编译 JSX，默认保留可选链、空值合并等现代语法；开启 enableSourceLocate 时按 source map 注入 data-live-line/column/file",
+      "code": "./base.js",
+      "scope": [
+        {
+          "name": "_RuntimeCompiler",
+          "packageName": "@kne/current-lib_runtime-compiler",
+          "importStatement": "import * as _RuntimeCompiler from \"@kne/runtime-compiler\""
+        }
+      ]
+    },
+    {
+      "title": "SCSS 在线编译",
+      "description": "基于 sass compileString 实时编译 SCSS，sass 按需动态加载；支持自定义 importers 与 url，编译错误带行列定位",
+      "code": "./scss.js",
+      "scope": [
+        {
+          "name": "_RuntimeCompiler",
+          "packageName": "@kne/current-lib_runtime-compiler",
+          "importStatement": "import * as _RuntimeCompiler from \"@kne/runtime-compiler\""
+        }
+      ]
+    }
+  ]
+}

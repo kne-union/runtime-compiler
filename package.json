@@ -1,0 +1,115 @@
+{
+  "name": "@kne/runtime-compiler",
+  "version": "0.1.0",
+  "description": "浏览器端运行时编译内核：基于 SWC wasm 编译 JSX（target es2022），基于 sass 编译 SCSS/CSS，大型编译器依赖均按需动态加载",
+  "keywords": [
+    "runtime-compiler",
+    "swc",
+    "wasm",
+    "jsx",
+    "sass",
+    "scss",
+    "compiler"
+  ],
+  "syntax": {
+    "esmodules": true
+  },
+  "main": "dist/index.js",
+  "module": "dist/index.modern.js",
+  "source": "src/index.js",
+  "exports": {
+    ".": {
+      "import": "./dist/index.modern.js",
+      "require": "./dist/index.js"
+    },
+    "./jsx": {
+      "import": "./dist/jsx.modern.js",
+      "require": "./dist/jsx.js"
+    },
+    "./scss": {
+      "import": "./dist/scss.modern.js",
+      "require": "./dist/scss.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "init": "husky && npm run init-example && npx @kne/npm-tools deployPrompts frontend-libs",
+    "start": "run-p start:lib start:md start:example",
+    "build": "run-s build:lib build:md build:example",
+    "init-example": "modules-dev-libs-init",
+    "build:md": "npx @kne/md-doc",
+    "start:md": "npx @kne/md-doc --watch",
+    "clean:dist": "node scripts/clean-dist.js",
+    "build:lib-main": "microbundle src/index.js src/jsx.js src/scss.js --no-compress --format modern,cjs",
+    "build:lib": "run-s clean:dist build:lib-main",
+    "start:lib": "microbundle watch src/index.js src/jsx.js src/scss.js --no-compress --format modern,cjs",
+    "build:example": "cd example && npm run build",
+    "start:example": "cd example && npm run start",
+    "test:build": "run-s build",
+    "test:lint": "eslint .",
+    "test:unit": "cross-env CI=1 react-scripts test --env=jsdom",
+    "test:watch": "react-scripts test --env=jsdom",
+    "prettier": "prettier --config .prettierrc --write '{src/**/*,index,prompts}.{js,jsx,ts,tsx,json,css,scss}'",
+    "lint-staged": "npx lint-staged"
+  },
+  "husky": {
+    "hooks": {
+      "pre-commit": "lint-staged"
+    }
+  },
+  "lint-staged": {
+    "src/**/*.{js,jsx,ts,tsx,json,css,scss,md}": [
+      "prettier --config .prettierrc --write",
+      "git add"
+    ]
+  },
+  "files": [
+    "dist"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kne-union/runtime-compiler.git"
+  },
+  "author": "linzp",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/kne-union/runtime-compiler/issues"
+  },
+  "homepage": "https://github.com/kne-union/runtime-compiler",
+  "eslintConfig": {
+    "extends": [
+      "react-app",
+      "react-app/jest"
+    ]
+  },
+  "browserslist": {
+    "production": [
+      ">0.2%",
+      "not dead",
+      "not op_mini all"
+    ],
+    "development": [
+      "last 1 chrome version",
+      "last 1 firefox version",
+      "last 1 safari version"
+    ]
+  },
+  "devDependencies": {
+    "@kne/microbundle": "^0.15.5",
+    "@kne/modules-dev": "^2.4.20",
+    "cross-env": "^7.0.3",
+    "eslint-config-react-app": "^7.0.1",
+    "husky": "^9.0.11",
+    "npm-run-all": "^4.1.5",
+    "prettier": "^3.2.5",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "dependencies": {
+    "@jridgewell/trace-mapping": "^0.3.31",
+    "@swc/wasm-web": "^1.16.32",
+    "acorn": "^8.15.0",
+    "sass": "^1.75.0"
+  }
+}
