@@ -1,6 +1,6 @@
 {
   "name": "@kne/runtime-compiler",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "浏览器端运行时编译内核：基于 SWC wasm 编译 JSX（target es2022），基于 sass 编译 SCSS/CSS，大型编译器依赖均按需动态加载",
   "keywords": [
     "runtime-compiler",
