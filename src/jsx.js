@@ -117,8 +117,11 @@ const formatAttrEntries = attrs =>
 
 const formatEntries = entries => entries.map(([key, value]) => `${JSON.stringify(key)}: ${JSON.stringify(String(value))}`).join(', ');
 
-/** 把 data-live-* 注入 React.createElement 的 props 参数 */
-const createPropsReplacement = (code, node, attrs) => {
+/**
+ * 把 data-live-* 注入 React.createElement 的 props 参数。
+ * props 内部可能嵌套其他 JSX，因此只做插入，不覆盖原有 props 内容，避免改写互相重叠。
+ */
+const createPropsEdits = (node, attrs) => {
   const propsArg = node.arguments[1];
   const entries = [];
   if (propsArg?.type === 'ObjectExpression') {
@@ -129,37 +132,35 @@ const createPropsReplacement = (code, node, attrs) => {
       }
     });
     if (!entries.length) {
-      return null;
+      return [];
     }
-    const original = code.slice(propsArg.start, propsArg.end);
-    const withoutClose = original.slice(0, -1).replace(/\s+$/, '');
-    const needsComma = !/\{\s*$/.test(withoutClose) && !/,$/.test(withoutClose);
-    return {
-      start: propsArg.start,
-      end: propsArg.end,
-      text: `${withoutClose}${needsComma ? ',' : ''} ${formatEntries(entries)} }`
-    };
+    const lastProp = propsArg.properties[propsArg.properties.length - 1];
+    if (!lastProp) {
+      return [{ start: propsArg.start + 1, end: propsArg.start + 1, text: ` ${formatEntries(entries)} ` }];
+    }
+    return [{ start: lastProp.end, end: lastProp.end, text: `, ${formatEntries(entries)}` }];
   }
 
   const attrObject = `{ ${formatAttrEntries(attrs)} }`;
   if (!propsArg) {
-    return {
-      start: node.arguments[0].end,
-      end: node.arguments[0].end,
-      text: `, ${attrObject}`
-    };
+    return [
+      {
+        start: node.arguments[0].end,
+        end: node.arguments[0].end,
+        text: `, ${attrObject}`
+      }
+    ];
   }
   if (propsArg.type === 'Literal' && propsArg.value == null) {
-    return { start: propsArg.start, end: propsArg.end, text: attrObject };
+    return [{ start: propsArg.start, end: propsArg.end, text: attrObject }];
   }
   if (propsArg.type === 'SpreadElement') {
-    return null;
+    return [];
   }
-  return {
-    start: propsArg.start,
-    end: propsArg.end,
-    text: `Object.assign({}, ${code.slice(propsArg.start, propsArg.end)}, ${attrObject})`
-  };
+  return [
+    { start: propsArg.start, end: propsArg.start, text: 'Object.assign({}, ', wrap: 'open' },
+    { start: propsArg.end, end: propsArg.end, text: `, ${attrObject})` }
+  ];
 };
 
 /**
@@ -209,10 +210,9 @@ export const injectSourceLocate = (code, map, options = {}) => {
             if (file) {
               attrs['data-live-file'] = String(file);
             }
-            const edit = createPropsReplacement(code, node, attrs);
-            if (edit) {
-              edits.push(edit);
-            }
+            createPropsEdits(node, attrs).forEach(edit => {
+              edits.push(Object.assign(edit, { order: edits.length }));
+            });
           }
         }
       }
@@ -229,7 +229,22 @@ export const injectSourceLocate = (code, map, options = {}) => {
   if (!edits.length) {
     return code;
   }
-  edits.sort((a, b) => b.start - a.start);
+  // 从后往前应用；同一位置先处理替换，包裹前缀让外层留在最前，其余让外层留在最后
+  edits.sort((a, b) => {
+    if (a.start !== b.start) {
+      return b.start - a.start;
+    }
+    if (a.end !== b.end) {
+      return b.end - a.end;
+    }
+    if (a.wrap === 'open' || b.wrap === 'open') {
+      if (a.wrap !== b.wrap) {
+        return a.wrap === 'open' ? 1 : -1;
+      }
+      return b.order - a.order;
+    }
+    return a.order - b.order;
+  });
   return edits.reduce((result, edit) => `${result.slice(0, edit.start)}${edit.text}${result.slice(edit.end)}`, code);
 };
 
