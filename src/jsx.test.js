@@ -64,6 +64,35 @@ describe('@kne/runtime-compiler/jsx', () => {
     expect(injectSourceLocate(code, map, { file: 'again.jsx' })).toContain('"data-live-file": "again.jsx"');
   });
 
+  test.each(['es2022', 'es2016'])('injectSourceLocate 处理 props 内嵌套的 JSX（%s）', async target => {
+    await ensureLocateReady();
+    const source = `render(
+<Card title={<span>hi</span>} list={[<A icon={<B />} />, <C />]}>
+  <D {...{ extra: <E count={1} /> }} />
+  <F {...make(<G />)} />
+</Card>
+);`;
+    const { code } = compileJsxSync(source, { filename: 'nested.jsx', file: 'nested.jsx', enableSourceLocate: true, lineOffset: 1, wrapPrefix: 'render(', target });
+    const React = { createElement: (type, props, ...children) => ({ type, props, children }) };
+    let result;
+    const scope = { React, Card: 'Card', A: 'A', B: 'B', C: 'C', D: 'D', E: 'E', F: 'F', G: 'G', make: value => ({ value }) };
+    // eslint-disable-next-line no-new-func
+    new Function('render', ...Object.keys(scope), code)(
+      value => {
+        result = value;
+      },
+      ...Object.values(scope)
+    );
+
+    const [d, f] = result.children;
+    const nodes = [result, result.props.title, result.props.list[0], result.props.list[0].props.icon, result.props.list[1], d, d.props.extra, f, f.props.value];
+    nodes.forEach(node => {
+      expect(node.props['data-live-file']).toBe('nested.jsx');
+    });
+    expect(d.props['data-live-line']).toBe('2');
+    expect(f.props['data-live-line']).toBe('3');
+  });
+
   test('语法错误规范化为带 loc 的 SyntaxError', () => {
     let error;
     try {
